@@ -38,6 +38,18 @@ _CACHE_FILE = _CACHE_DIR / "gfs_quarterly.xlsx"
 # you need to pick up an intra-day re-issue.
 _CACHE_MAX_AGE_SECONDS = 6 * 3600
 
+# Table 15 layout (0-indexed rows; Excel row = index + 1). The section header
+# above the expenditure rows must name both terms, and each series row must
+# carry its label, once trailing ABS footnote markers like " (c)" are removed.
+_SECTION_ROW = 7
+_SECTION_TERMS = ("seasonally adjusted", "chain volume")
+_SERIES_ROWS = {
+    "gfce": (9, "General government final consumption expenditure"),
+    "gg_gfcf": (10, "General government gross fixed capital formation"),
+    "pub_gfcf": (11, "Total public gross fixed capital formation"),
+}
+_FOOTNOTE = re.compile(r"(\s*\([a-z]\))+\s*$")
+
 # Quarter name → pd.Period mapping
 _QTR_MAP = {"Mar": 3, "Jun": 6, "Sep": 9, "Dec": 12}
 
@@ -106,15 +118,19 @@ def _load_gfs_table15() -> dict[str, pd.Series]:
     periods = [_parse_quarter(q) for q in quarter_labels]
     idx = pd.PeriodIndex(periods, freq="Q-DEC")
 
-    # Parse data rows (rows 10-12 in Excel → indices 9-11)
-    series_rows = {
-        "gfce": 9,       # General government final consumption expenditure
-        "gg_gfcf": 10,   # General government gross fixed capital formation
-        "pub_gfcf": 11,  # Total public gross fixed capital formation
-    }
+    # The rows are read by position, so confirm they are still the real,
+    # seasonally adjusted block: the sheet also holds original-terms fiscal
+    # aggregates further down, which a shifted layout would read silently.
+    section = rows[_SECTION_ROW][0]
+    if not isinstance(section, str) or not all(t in section.lower() for t in _SECTION_TERMS):
+        raise ValueError(f"GFS Table 15 row {_SECTION_ROW + 1}: expected a section header containing "
+                         f"{_SECTION_TERMS}, got {section!r}")
 
     result = {}
-    for name, row_idx in series_rows.items():
+    for name, (row_idx, expected) in _SERIES_ROWS.items():
+        label = rows[row_idx][0]
+        if not isinstance(label, str) or _FOOTNOTE.sub("", label).strip() != expected:
+            raise ValueError(f"GFS Table 15 row {row_idx + 1}: expected {expected!r}, got {label!r}")
         values: list[float] = []
         for v in rows[row_idx][1 : len(periods) + 1]:
             if v is None:
