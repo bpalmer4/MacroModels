@@ -54,6 +54,7 @@ from src.models.common.nowcast_core import (
 )
 from src.models.gdp_nowcast_components import CHART_DIR, diagnostics
 from src.models.gdp_nowcast_components import data as cd
+from src.paths import MODEL_OUTPUTS
 
 logger = logging.getLogger(__name__)
 
@@ -83,10 +84,12 @@ _COMPONENT_PUB = {
     "Net exports": "net_exports",
 }
 
-# Number of recent quarters used to size the statistical-discrepancy band.
-_BAND_WINDOW = 40
-_MIN_BAND_OBS = 2          # need more than this to take a std
-_DEFAULT_SIGMA = 0.2       # fallback discrepancy sigma (ppt) when history is too short
+# The uncertainty band is the backtest's headline RMSE (summed nowcast vs published
+# GDP), so it covers bridge error and the statistical discrepancy together. Written
+# by `backtest`, read here; COVID quarters inside the window are excluded.
+BACKTEST_RESULTS = MODEL_OUTPUTS / "gdp_nowcast_components" / "backtest_results.parquet"
+_BAND_START = pd.Period("2020Q1", "Q-DEC")  # earlier quarters fit the bridges on too little history
+_MIN_BAND_OBS = 8          # minimum backtest quarters in the window to size the band
 
 # COVID quarters excluded from the consumption bridge — the HSI→HFCE relationship
 # broke down through the lockdowns (HFCE −12% vs a bridged −4%), so training on
@@ -134,9 +137,9 @@ class NowcastResult:
     gdp_qoq: float                   # sum of identity components (central nowcast)
     private_gfcf: float              # GFCF split (private), ppt
     public_gfcf: float               # GFCF split (public), ppt
-    disc_sigma: float                # std of the statistical-discrepancy contribution (ppt)
+    band_sigma: float                # backtest headline RMSE (ppt): bridge error + discrepancy
     gdp_tty: float                   # through-the-year (annual) growth implied by the Q/Q nowcast
-    intervals: NowcastIntervals      # gdp_qoq ± Z·disc_sigma, and the same bounds as TTY
+    intervals: NowcastIntervals      # gdp_qoq ± Z·band_sigma, and the same bounds as TTY
     pub: pd.DataFrame = field(repr=False, default_factory=pd.DataFrame)
 
 
@@ -353,19 +356,29 @@ def build_asof(target: pd.Period, *, live_vintage: bool = False) -> AsOf:
 # --- Uncertainty band ----------------------------------------------------------
 
 
-def _discrepancy_sigma(pub: pd.DataFrame) -> float:
-    """Std (ppt) of the recent statistical-discrepancy contribution.
+def _band_sigma(target: pd.Period) -> float:
+    """RMSE (ppt) of the backtest's headline error, from ``_BAND_START``, ex-COVID.
 
-    The discrepancy = published GDP growth − sum of the five stacked expenditure
-    contributions. Its recent standard deviation is the irreducible part of the
-    nowcast error: GDP is the average of the I/E/P measures, so no expenditure
-    build-up can be more precise than this (bridge error is measured separately
-    by the backtest).
+    The headline error is the summed nowcast against published GDP growth, so it
+    carries both the bridged components' misses and the statistical discrepancy
+    (GDP is the average of the I/E/P measures; no expenditure build-up can be more
+    precise than that). Only quarters before ``target`` are used.
     """
-    five = pub[["household_consumption", "government_consumption", "investment_gfcf",
-                "inventories", "net_exports"]].sum(axis=1)
-    disc = (pub["gdp"] - five).dropna().tail(_BAND_WINDOW)
-    return float(disc.std()) if len(disc) > _MIN_BAND_OBS else _DEFAULT_SIGMA
+    if not BACKTEST_RESULTS.exists():
+        raise FileNotFoundError(
+            f"{BACKTEST_RESULTS} not found: run `uv run python -m "
+            "src.models.gdp_nowcast_components.backtest` to size the uncertainty band")
+    results = pd.read_parquet(BACKTEST_RESULTS)
+    idx = results.index
+    if not isinstance(idx, pd.PeriodIndex):
+        raise TypeError(f"{BACKTEST_RESULTS} index is {type(idx).__name__}, expected a PeriodIndex")
+    in_window = (idx >= _BAND_START) & (idx < target) & ((idx < _COVID_START) | (idx > _COVID_END))
+    err = results.loc[in_window, "error"].dropna()
+    if len(err) < _MIN_BAND_OBS:
+        raise ValueError(
+            f"only {len(err)} backtest quarters from {_BAND_START} (ex-COVID) before {target}; "
+            f"need {_MIN_BAND_OBS} to size the uncertainty band")
+    return float(np.sqrt((err ** 2).mean()))
 
 
 # --- Public API ----------------------------------------------------------------
@@ -376,7 +389,7 @@ def nowcast(target_quarter: pd.Period | None = None) -> NowcastResult:
     asof = _build_live(target_quarter)
     contributions, priv_gfcf, pub_gfcf = _contribute(asof)
     gdp_qoq = _nan_sum(*(v for k, v in contributions.items() if k != "Statistical discrepancy"))
-    sigma = _discrepancy_sigma(asof.pub)
+    sigma = _band_sigma(asof.target)
 
     return NowcastResult(
         target=asof.target,
@@ -384,7 +397,7 @@ def nowcast(target_quarter: pd.Period | None = None) -> NowcastResult:
         gdp_qoq=gdp_qoq,
         private_gfcf=priv_gfcf,
         public_gfcf=pub_gfcf,
-        disc_sigma=sigma,
+        band_sigma=sigma,
         gdp_tty=compute_tty(gdp_qoq, asof.gdp, asof.target),
         intervals=nowcast_intervals(gdp_qoq, sigma, asof.gdp, asof.target),
         pub=asof.pub,
@@ -422,8 +435,9 @@ def print_summary(result: NowcastResult) -> None:
     status = "PARTIAL — sources pending" if pending else "complete (all sources in)"
     print(f"  {'GDP growth Q/Q (nowcast)':<26} {result.gdp_qoq:+6.2f} %   [{status}]")
     ci = result.intervals
-    print(f"  {'70% band':<26} ±{Z_70 * result.disc_sigma:.2f} ppt   "
-          f"90% band ±{Z_90 * result.disc_sigma:.2f} ppt")
+    print(f"  {'70% band':<26} ±{Z_70 * result.band_sigma:.2f} ppt   "
+          f"90% band ±{Z_90 * result.band_sigma:.2f} ppt   "
+          f"(backtest RMSE {_BAND_START}+ ex-COVID)")
     print(f"  {'GDP growth TTY (annual)':<26} {result.gdp_tty:+6.2f} %")
     print(f"  {'70% interval':<26} [{ci.tty_70[0]:+.2f}%, {ci.tty_70[1]:+.2f}%]   "
           f"90% [{ci.tty_90[0]:+.2f}%, {ci.tty_90[1]:+.2f}%]")
@@ -476,7 +490,7 @@ def plot_contributions(result: NowcastResult) -> None:
         axvspan={"xmin": forecast_pos - 0.5, "xmax": forecast_pos + 0.5,
                  "color": "goldenrod", "alpha": 0.25, "zorder": 0},
         lheader=_pending_header(result),
-        rheader=f"Statistical discrepancy zeroed in nowcast, σ={result.disc_sigma:.2f}ppt",
+        rheader=f"Discrepancy zeroed; band σ={result.band_sigma:.2f}ppt (backtest RMSE)",
         rfooter="ABS 5206.0/5519.0/5676.0/5302.0/5682.0/5625.0/8755.0",
         lfooter=(
             f"Australia. SA. CVM. Final bar = T-0 components nowcast for {result.target} "
@@ -590,7 +604,7 @@ def plot_average_vs_nowcast(result: NowcastResult) -> None:
                  "color": "goldenrod", "alpha": 0.25, "zorder": 0},
         legend={"loc": "upper center", "ncol": 4, "fontsize": 8},
         lheader=_pending_header(result),
-        rheader=f"Statistical discrepancy zeroed in nowcast, σ={result.disc_sigma:.2f}ppt",
+        rheader=f"Discrepancy zeroed; band σ={result.band_sigma:.2f}ppt (backtest RMSE)",
         rfooter="ABS 5206.0 + component sources",
         lfooter=(f"Australia. SA. CVM. Averages = mean published contribution "
                  f"(30-year rolling; {_PRE_COVID[0].year}–{_PRE_COVID[1].year}). Dot = GDP growth. "),
@@ -654,7 +668,7 @@ def plot_input_distributions(result: NowcastResult) -> None:
         axvline={"x": 0, "color": "black", "linewidth": 0.6},
         legend={"loc": "best", "fontsize": 8},
         lheader=_pending_header(result),
-        rheader=f"Statistical discrepancy zeroed in nowcast, σ={result.disc_sigma:.2f}ppt",
+        rheader=f"Discrepancy zeroed; band σ={result.band_sigma:.2f}ppt (backtest RMSE)",
         rfooter="ABS 5206.0 + sources",
         lfooter=(f"Australia. SA. CVM. Boxes = {_AVG_WINDOW_YEARS}-year published-contribution "
                  f"history (COVID extremes suppressed). Diamond = nowcast. "),

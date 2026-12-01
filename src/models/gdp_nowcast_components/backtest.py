@@ -21,19 +21,17 @@ Usage:
 
 import argparse
 import logging
-from pathlib import Path
 
 import mgplot as mg
 import numpy as np
 import pandas as pd
 
 from src.models.gdp_nowcast_components import data as cd
-from src.models.gdp_nowcast_components.model import _contribute, _nan_sum, build_asof
+from src.models.gdp_nowcast_components.model import BACKTEST_RESULTS, _contribute, _nan_sum, build_asof
 
 logger = logging.getLogger(__name__)
 
 BACKTEST_CHART_DIR = "./charts/GDP-Nowcast-Components-Backtest/"
-BACKTEST_OUTPUT_DIR = "./model_outputs/gdp_nowcast_components/"
 COVID = (pd.Period("2020Q1", "Q-DEC"), pd.Period("2021Q2", "Q-DEC"))
 
 # Component → published-contribution column, for the per-component error table.
@@ -132,9 +130,9 @@ def _report(df: pd.DataFrame, pub: pd.DataFrame, start: str, end: str | None) ->
     report = "\n".join(lines)
     print("\n" + report + "\n")
 
-    out = Path(BACKTEST_OUTPUT_DIR)
+    out = BACKTEST_RESULTS.parent
     out.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(out / "backtest_results.parquet")
+    df.to_parquet(BACKTEST_RESULTS)
     (out / "backtest_summary.txt").write_text(report + "\n")
     logger.info("Saved backtest to %s", out)
 

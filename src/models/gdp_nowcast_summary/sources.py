@@ -89,15 +89,15 @@ def gather(verbose: bool = True) -> Gathered:
     ]
     omitted: dict[str, str] = {}
 
-    # Its band measures only the statistical discrepancy, so while a component
-    # is still unpublished the curve would claim a certainty the model lacks.
+    # Its band is sized on complete-information backtest quarters, so while a
+    # component is still unpublished the curve would claim a certainty the model lacks.
     pending = [name for name, value in components.contributions.items() if np.isnan(value)]
     if pending:
         omitted["Components"] = f"still pending: {', '.join(pending)}"
     else:
         nowcasts.append(Nowcast(
             "Components", components.gdp_qoq, components.gdp_tty,
-            [Component(components.gdp_qoq, components.disc_sigma, 1.0)],
+            [Component(components.gdp_qoq, components.band_sigma, 1.0)],
         ))
 
     for n in nowcasts:
