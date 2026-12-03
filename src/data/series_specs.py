@@ -90,6 +90,28 @@ EMPLOYMENT_PERSONS = ReqsTuple(
     zip_file="",
 )
 
+LABOUR_FORCE_TOTAL = ReqsTuple(
+    cat="6202.0",
+    table="62020001",
+    did="Labour force total ;  Persons ;",
+    stype="SA",
+    unit="",
+    seek_yr_growth=False,
+    calc_growth=False,
+    zip_file="",
+)
+
+UNEMPLOYED_TOTAL = ReqsTuple(
+    cat="6202.0",
+    table="62020001",
+    did="Unemployed total ;  Persons ;",
+    stype="SA",
+    unit="",
+    seek_yr_growth=False,
+    calc_growth=False,
+    zip_file="",
+)
+
 HOURS_WORKED = ReqsTuple(
     cat="6202.0",
     table="62020017",  # hours worked moved from table 19 to 17 in ABS 8-digit renumber
@@ -210,6 +232,19 @@ CPI_WEIGHTED_MEDIAN_QUARTERLY = ReqsTuple(
     zip_file="",
 )
 
+# The index the quarterly rate above is published from, rounded to one decimal.
+# Its own percentage change is the same rate unrounded.
+CPI_WEIGHTED_MEDIAN_INDEX = ReqsTuple(
+    cat="6401.0",
+    table="64010Appendix1a",
+    did="Index Numbers ;  Weighted Median ;  Australia ;",
+    stype="S",
+    unit="Index Numbers",
+    seek_yr_growth=False,
+    calc_growth=False,
+    zip_file="",
+)
+
 # --- National Accounts (5206.0) ---
 
 GDP_CVM = ReqsTuple(
@@ -293,53 +328,53 @@ DFD_CURRENT_PRICE = ReqsTuple(
     zip_file="",
 )
 
-# --- Modellers Database (1364.0.15.003) ---
-# Note: These series cover total population including defence/non-civilian employment
-# Unemployment rate must be calculated: (labour_force - employed) / labour_force * 100
+# --- Corporations' net capital stock ---
+# The end-June stock (5204.0, annual, chain volume) of the two corporate sectors,
+# and the corporate investment (5206.0, quarterly, chain volume, SA) that carries
+# it between Junes. See `capital.py`.
 
-CAPITAL_STOCK = ReqsTuple(
-    cat="1364.0.15.003",
-    table="1364015003",
-    did="Non-financial and financial corporations ; Net capital stock (Chain volume measures) ;",
-    stype="SA",
+CAPITAL_STOCK_NONFINANCIAL = ReqsTuple(
+    cat="5204.0",
+    table="5204057_Capital_Stock_By_Sector",
+    did="Non-financial corporations ;  End-year net capital stock: Chain volume measures ;",
+    stype="O",
     unit="",
     seek_yr_growth=False,
     calc_growth=False,
     zip_file="",
 )
 
-LABOUR_FORCE_TOTAL = ReqsTuple(
-    cat="1364.0.15.003",
-    table="1364015003",
-    did="Total labour force ;",
-    stype="S",
+CAPITAL_STOCK_FINANCIAL = ReqsTuple(
+    cat="5204.0",
+    table="5204057_Capital_Stock_By_Sector",
+    did="Financial corporations ;  End-year net capital stock: Chain volume measures ;",
+    stype="O",
     unit="",
     seek_yr_growth=False,
     calc_growth=False,
     zip_file="",
 )
 
-EMPLOYED_TOTAL = ReqsTuple(
-    cat="1364.0.15.003",
-    table="1364015003",
-    did="Total employed ;",
-    stype="S",
-    unit="",
-    seek_yr_growth=False,
-    calc_growth=False,
-    zip_file="",
+# Each runs from 1959Q3; private business investment as a total starts only in 1985Q3.
+CORPORATE_GFCF = tuple(
+    ReqsTuple(
+        cat="5206.0",
+        table="5206002_Expenditure_Volume_Measures",
+        did=did,
+        stype="SA",
+        unit="",
+        seek_yr_growth=False,
+        calc_growth=False,
+        zip_file="",
+    )
+    for did in (
+        "Private ;  Gross fixed capital formation - Non-dwelling construction - Total ;",
+        "Private ;  Gross fixed capital formation - Machinery and equipment - Total ;",
+        "Private ;  Gross fixed capital formation - Intellectual property products ;",
+        "Public corporations ;  Gross fixed capital formation ;",
+    )
 )
 
-UNEMPLOYED_TOTAL = ReqsTuple(
-    cat="1364.0.15.003",
-    table="1364015003",
-    did="Total unemployed ;",
-    stype="S",
-    unit="",
-    seek_yr_growth=False,
-    calc_growth=False,
-    zip_file="",
-)
 
 # --- Trade (6457.0) ---
 
@@ -453,7 +488,6 @@ NAIRU_MODEL_SERIES = {
 
 OUTPUT_GAP_MODEL_SERIES = {
     "GDP (CVM)": GDP_CVM,
-    "Capital Stock": CAPITAL_STOCK,
     "Hours Worked": HOURS_WORKED,
 }
 

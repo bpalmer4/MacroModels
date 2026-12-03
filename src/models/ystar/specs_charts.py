@@ -11,7 +11,7 @@ import pandas as pd
 from src.models.ystar.specs import COMPARE_CHART_DIR, Loaded, common_quarters
 
 _MODEL = "Australia. y*: comparing specifications"
-_RFOOTER = "Built using: ABS 1364.0.15.003, 5206.0, 6401.0, 6457.0"
+_RFOOTER = "Built using: ABS 5204.0, 5206.0, 6401.0, 6457.0"
 
 
 def _lfooter(loaded: list[Loaded], extra: str = "") -> str:

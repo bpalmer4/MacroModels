@@ -6,7 +6,7 @@ Seven series on one aligned quarterly sample:
 - trimmed mean inflation, y/y %        (ABS 6401.0)  -> defines the gap
 - trimmed mean inflation, q/q %        (ABS 6401.0)  -> the Phillips curve's LHS
   and, under `inflation_lag`, its value last quarter
-- unemployment rate, %                 (ABS 1364.0.15.003 via `labour_force`), or
+- unemployment rate, %                 (ABS 6202.0 via `labour_force`), or
   the underutilisation rate, %          (ABS 6202.0) under `--slack underutilisation`
 - underemployment rate, %               (ABS 6202.0), added under `--slack both`
 - inflation expectations, %            (the `expectations` model's saved output)

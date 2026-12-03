@@ -587,8 +587,8 @@ def _build_production_bridge(
         Y*_t = α × dK + (1-α) × dL + dMFP
 
     Where:
-        dK = capital stock growth (Modellers Database 1364.0)
-        dL = labour force growth (Modellers Database 1364.0)
+        dK = capital stock growth (5204.0 end-June stock, carried by 5206.0 investment)
+        dL = labour force growth (Labour Force Survey 6202.0)
         dMFP = Solow residual trend (derived from wage data, HMA-smoothed)
         α = GOS / (GOS + COE) from factor income shares
 

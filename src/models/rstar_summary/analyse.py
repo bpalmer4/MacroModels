@@ -20,6 +20,7 @@ from src.data.aofm_loader import get_aofm_5y5y_forward
 from src.data.cash_rate import get_cash_rate_monthly, get_cash_rate_qrtly
 from src.data.gdp import get_gdp_per_capita
 from src.data.inflation import get_trimmed_mean_annual
+from src.models.common.charts import model_data_end, quarter_end_month
 from src.models.common.inflation_scale import scale_label, to_nominal, to_real
 from src.models.rstar_summary.sources import DEFAULT_SCALE, NO_FORWARD_SOURCE, SOURCES
 from src.models.ystar_ustar.results import load_results
@@ -105,21 +106,6 @@ def _forward_monthly() -> pd.Series:
     return means
 
 
-def _middle_month(data: pd.DataFrame) -> pd.DataFrame:
-    """Put quarterly values at their quarter's middle month, for a monthly chart.
-
-    Nothing is invented inside the quarter: each quarterly value is one point,
-    and the chart joins the points. The middle month because every quarterly
-    series here is an average over its quarter.
-    """
-    index = data.index
-    if not isinstance(index, pd.PeriodIndex):
-        index = pd.PeriodIndex(index, freq="Q")
-    out = data.copy()
-    out.index = pd.PeriodIndex([quarter.asfreq("M", how="S") + 1 for quarter in index], freq="M")
-    return out
-
-
 def _months(start: pd.Period, end: pd.Period | None = None) -> pd.PeriodIndex:
     """Monthly index from `start` to `end`, or to the last complete month."""
     last = pd.Period(pd.Timestamp.today(), freq="M") - 1
@@ -201,7 +187,7 @@ def plot_proxies(start: str | None = "1993Q1") -> None:
     months = _months(pd.Period(start, freq="Q") if start else forward.index.min().asfreq("Q"))
     cash = _cash_rate_monthly(months).rename("Cash rate")
     quarters = pd.period_range(months.min().asfreq("Q"), months.max().asfreq("Q"), freq="Q")
-    growth = _middle_month(_trend_growth_nominal(quarters).to_frame(TREND_G_LABEL))
+    growth = quarter_end_month(_trend_growth_nominal(quarters).to_frame(TREND_G_LABEL))
 
     spread = (forward.reindex(months) - cash).dropna()
     ax = mg.line_plot(cash, color="darkgrey", style="--", width=1.5, drawstyle="steps-post",
@@ -217,7 +203,7 @@ def plot_proxies(start: str | None = "1993Q1") -> None:
             f"Forward less cash rate: latest {spread.iloc[-1]:+.2f}, "
             f"mean {spread.mean():+.2f}pp"
         ),
-        lfooter="Australia. Monthly averages of daily data, part-month dropped; growth quarterly. ",
+        lfooter=f"Australia. Monthly averages; growth quarterly. Data to {lines.dropna(how='all').index.max()}. ",
         rfooter="AOFM risk-neutral curve (BC); RBA F1; ABS 5206.0; expectations",
         show=False,
     )
@@ -270,7 +256,7 @@ def plot_real_cash_rate(
         realised_label: cash - realised,
     })
     colors = {expected_label: "brown", realised_label: "darkgrey"}
-    models = _middle_month(pd.DataFrame({
+    models = quarter_end_month(pd.DataFrame({
         f"{column}, real": to_real(data[column], scale=scale) for column in data.columns
     }))
 
@@ -310,7 +296,9 @@ def plot_real_cash_rate(
             y0=True,
             legend={"loc": "best", "fontsize": "x-small"},
             lheader=lheader,
-            lfooter="Australia. Real r* is each model's own, deflated back. ",
+            axvline=model_data_end(data.dropna(how="all").index.max()),
+            lfooter=f"Australia. Real r* is each model's own, deflated back. "
+                    f"Data to {data.dropna(how='all').index.max()}. ",
             rfooter=_footer(data.columns, inflation=True),
             show=False,
         )
@@ -359,7 +347,7 @@ def plot_summary(
         color=["darkgrey"], width=1.5, style="--", drawstyle="steps-post", annotate=False,
     )
     mg.line_plot(
-        _middle_month(data).reindex(months),
+        quarter_end_month(data).reindex(months),
         ax=ax,
         width=2.0,
         annotate=True,
@@ -383,12 +371,13 @@ def plot_summary(
         y0=True,
         legend={"loc": "best", "fontsize": "x-small"},
         lheader=f"All converted to nominal: real estimates plus {scale_label(scale)}",
+        axvline=model_data_end(data.dropna(how="all").index.max()),
         rfooter=_footer(data.columns),
         # Counts only lines that identify a level: the no-forward line is the
         # bond model with one observable removed, not another assumption.
         lfooter=(
             f"Australia. Spread between lines is {len(identified)} structural "
-            "assumptions, not error. "
+            f"assumptions, not error. Data to {data.dropna(how='all').index.max()}. "
         ),
         show=False,
     )
@@ -410,12 +399,14 @@ def plot_spread(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
         print("  note: fewer than two models overlap; skipping the spread chart")
         return
 
+    # Monthly axis: each quarter's band, edges and mean at its middle month, so
+    # the monthly cash rate can run on past the last model quarter.
     band = pd.DataFrame({"lower": usable.min(axis=1), "upper": usable.max(axis=1)})
-    ax = mg.fill_between_plot(band, color="darkblue", alpha=0.18, label="Range across models")
+    ax = mg.fill_between_plot(quarter_end_month(band), color="darkblue", alpha=0.18, label="Range across models")
     # The band's edges as thin lines, so their latest values are annotated. The
     # leading underscore keeps them out of the legend.
     mg.line_plot(
-        band.rename(columns={"upper": "_top", "lower": "_bottom"})[["_top", "_bottom"]],
+        quarter_end_month(band.rename(columns={"upper": "_top", "lower": "_bottom"})[["_top", "_bottom"]]),
         ax=ax, color=["darkblue", "darkblue"], width=[0.25, 0.25], annotate=True, rounding=2,
     )
     # MEAN, not median. With an odd number of series the median is whichever
@@ -433,7 +424,7 @@ def plot_spread(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
     # value no model produces, which is the objection `rstar_hlw`'s notes make
     # to its own blended median. It describes where the models sit.
     mg.line_plot(
-        usable.mean(axis=1).rename("Mean across models"),
+        quarter_end_month(usable.mean(axis=1).rename("Mean across models")),
         ax=ax, color=["darkblue"], width=2.5, annotate=True, rounding=2,
     )
     # The cash rate behind, as on the levels chart. Without it the band is a
@@ -443,8 +434,8 @@ def plot_spread(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
     if not isinstance(index, pd.PeriodIndex):
         index = pd.PeriodIndex(index, freq="Q")
     mg.line_plot(
-        _cash_rate(index).rename("Nominal cash rate"),
-        ax=ax, color=["darkgrey"], width=1.0, style="--", annotate=False,
+        _cash_rate_monthly(_months(index.min())).rename("Nominal cash rate"),
+        ax=ax, color=["darkgrey"], width=1.0, style="--", drawstyle="steps-post", annotate=False,
     )
     widest = (band["upper"] - band["lower"])
     mg.finalise_plot(
@@ -458,10 +449,12 @@ def plot_spread(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
         # one series counted more than once. Said here rather than in a footer
         # because the footers are already full.
         lheader=_forward_header(list(usable.columns)),
+        axvline=model_data_end(index.max()),
         rheader=f"Widest {widest.max():.2f}pp in {widest.idxmax()}; "
                 f"latest {widest.iloc[-1]:.2f}pp",
         rfooter=_footer(data.columns),
-        lfooter="Australia. The mean is a description of where the models sit, not an estimate. ",
+        lfooter=f"Australia. The mean is a description of where the models sit, not an estimate. "
+                f"Data to {usable.index.max()}. ",
         show=False,
     )
 
@@ -541,7 +534,8 @@ def plot_stance(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
         legend={"loc": "best", "fontsize": "x-small"},
         lheader="Cash rate less nominal r*, same arithmetic for every model. Positive = restrictive",
         rfooter=_footer(data.columns),
-        lfooter="Australia. Spread between lines is structural assumptions, not error. ",
+        lfooter=f"Australia. Spread between lines is structural assumptions, not error. "
+                f"Data to {stances.index.max()}. ",
         show=False,
     )
 
@@ -619,6 +613,6 @@ def plot_stance_against_inflation(frame: pd.DataFrame, start: str | None = "1993
         # Kept SHORT: this chart's rfooter is the longest in the package, since
         # it credits four models plus two series, and a wordier left footer
         # runs straight into it.
-        lfooter="Australia. Different quantities: compare shape, not levels. ",
+        lfooter=f"Australia. Compare shape, not levels. Data to {stances.index.max()}. ",
         show=False,
     )

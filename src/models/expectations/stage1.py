@@ -26,9 +26,9 @@ from src.data.hourly_coe import get_hourly_coe_growth_annual, get_hourly_coe_gro
 from src.data.inflation import (
     get_headline_qrtly,
     get_trimmed_mean_annual,
-    get_trimmed_mean_qrtly,
+    get_trimmed_mean_qrtly_from_index,
     get_weighted_median_annual,
-    get_weighted_median_qrtly,
+    get_weighted_median_qrtly_from_index,
 )
 from src.data.labour_force import get_hours_growth_qrtly, get_log_vu_ratio_qrtly
 from src.data.productivity import compute_mfp_trend_floored, get_gdp_per_hour_trend_growth_ex_covid
@@ -407,7 +407,9 @@ def _add_inflation_obs(pi_exp: pt.TensorVariable, index: pd.PeriodIndex, config:
     if not config.get("use_inflation", False):
         return
 
-    underlying = annualize((get_trimmed_mean_qrtly().data + get_weighted_median_qrtly().data) / 2)
+    underlying = annualize(
+        (get_trimmed_mean_qrtly_from_index().data + get_weighted_median_qrtly_from_index().data) / 2
+    )
     if not isinstance(underlying, pd.Series):
         raise TypeError("annualize did not return a Series")
     observed = _lagged_on_index(underlying, index)

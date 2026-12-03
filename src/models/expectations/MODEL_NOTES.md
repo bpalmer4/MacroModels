@@ -91,8 +91,8 @@ qualification.
 ### Inflation Measures (ABS 6401.0)
 | Series | Start | Description | Used In |
 |--------|-------|-------------|---------|
-| Trimmed mean | 1982Q2 | Quarterly trimmed mean CPI, annualised; year-ended for the survey λ terms and the mean reset | Trend expectations, Short run, Survey-only expectations (year-ended only) |
-| Weighted median | 1982Q2 | Quarterly weighted median CPI, annualised; year-ended for the survey λ terms and the mean reset | Trend expectations, Short run, Survey-only expectations (year-ended only) |
+| Trimmed mean | 1982Q2 | Quarterly trimmed mean CPI from the index (the published one-decimal rate, annualised, would carry four times its rounding), annualised; year-ended for the survey λ terms and the mean reset | Trend expectations, Short run, Survey-only expectations (year-ended only) |
+| Weighted median | 1982Q2 | Quarterly weighted median CPI from the index, as for the trimmed mean, annualised; year-ended for the survey λ terms and the mean reset | Trend expectations, Short run, Survey-only expectations (year-ended only) |
 | Headline CPI | 1987Q1 | Quarterly headline CPI, seasonally adjusted, annualised | Trend expectations, Short run (pre-1993 only, so 1987 to 1992) |
 
 ### Wage and Labour-Market Measures

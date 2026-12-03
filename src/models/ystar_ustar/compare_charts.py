@@ -15,7 +15,7 @@ from src.paths import CHARTS
 CHART_DIR = CHARTS / "YStarUStar-compare"
 
 _MODEL = "Australia. y*/u*: comparing specifications"
-_RFOOTER = "Built using: ABS 1364.0.15.003, 5206.0, 6401.0, 6457.0; NY Fed"
+_RFOOTER = "Built using: ABS 5206.0, 6202.0, 6401.0, 6457.0; NY Fed"
 
 # The window the model marks on its own charts, read from it so the two cannot
 # drift apart. The specifications differ most inside it, because that is where

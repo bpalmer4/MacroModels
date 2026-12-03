@@ -34,7 +34,7 @@ from mgplot.finalise_plot import sanitize_filename
 
 from src.data.expectations import G3_SERIES, G3_URL
 from src.data.expectations_model import get_model_expectations_unanchored
-from src.data.inflation import get_trimmed_mean_qrtly, get_weighted_median_qrtly
+from src.data.inflation import get_trimmed_mean_qrtly_from_index, get_weighted_median_qrtly_from_index
 from src.data.labour_force import get_log_vu_ratio_qrtly
 from src.data.productivity import get_gdp_per_hour_trend_growth_ex_covid
 from src.data.rba_loader import get_inflation_expectations
@@ -206,7 +206,9 @@ def _snapshot() -> Snapshot:
         return Snapshot(**loaded)
 
     measures, inflation, index = load_data(START)
-    underlying_qa = annualize((get_trimmed_mean_qrtly().data + get_weighted_median_qrtly().data) / 2)
+    underlying_qa = annualize(
+        (get_trimmed_mean_qrtly_from_index().data + get_weighted_median_qrtly_from_index().data) / 2
+    )
     if not isinstance(underlying_qa, pd.Series):
         raise TypeError("annualize did not return a Series")
     log_vu = get_log_vu_ratio_qrtly().data

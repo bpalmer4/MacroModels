@@ -6,6 +6,7 @@ import mgplot as mg
 import pandas as pd
 from mgplot.utilities import get_color_list
 
+from src.models.common.charts import model_data_end, quarter_end_month
 from src.models.common.pooling import BAND_50, BAND_90, COMBINED_MEDIAN
 from src.models.ustar.analyse import UNIDENTIFIED_WINDOW as USTAR_WINDOW
 from src.models.ystar_ustar.analyse import UNIDENTIFIED_WINDOW as JOINT_WINDOW
@@ -17,6 +18,10 @@ CHART_DIR = CHARTS / "ustar-summary"
 # background. Dark cyan rather than a dark gold, which would sit beside the
 # palette's darkorange.
 _DARK_FOR_GOLD = "darkcyan"
+
+# The unemployment rate, on both monthly charts. A colour rather than black so
+# its end-of-line annotation, a month past the u* ones, can be told from them.
+_UNEMPLOYMENT_COLOUR = "darkorange"
 
 # A range needs at least two specifications on the same quarters.
 MIN_MODELS_FOR_RANGE = 2
@@ -32,6 +37,22 @@ _UNIDENTIFIED = {
     "zorder": 0,
     "label": f"u* not well identified, {_WINDOW[0]}-{_WINDOW[1]}",
 }
+# The same window in months, first to last, for the monthly charts.
+_WINDOW_MONTHS = (
+    pd.Period(_WINDOW[0], freq="Q").asfreq("M", how="start"),
+    pd.Period(_WINDOW[1], freq="Q").asfreq("M", how="end"),
+)
+
+
+def _monthly_window(first: pd.Period) -> dict[str, object] | None:
+    """Return the unidentified window as a monthly axvspan from `first` on, or None if it ends before.
+
+    Clipped so a chart starting inside or after the window is not stretched
+    back to the window's start.
+    """
+    if _WINDOW_MONTHS[1] < first:
+        return None
+    return {**_UNIDENTIFIED, "xmin": max(_WINDOW_MONTHS[0], first), "xmax": _WINDOW_MONTHS[1]}
 
 # Not a model, and it loads nothing of its own beyond the saved runs, so the
 # footer names the models rather than claiming their data providers.
@@ -41,6 +62,13 @@ _RFOOTER = "Built from saved runs of ustar and ystar_ustar"
 def _from[T: (pd.DataFrame, pd.Series)](data: T, start: str | None) -> T:
     """Return `data` from `start` on, or all of it."""
     return data.loc[data.index >= pd.Period(start, freq="Q")] if start else data
+
+
+def _monthly_from(unemployment: pd.Series, start: str | None) -> pd.Series:
+    """Return the monthly unemployment rate from `start`'s first month on, or all of it."""
+    if not start:
+        return unemployment
+    return unemployment.loc[unemployment.index >= pd.Period(start, freq="Q").asfreq("M", how="start")]
 
 
 def _band_label(band: tuple[float, float]) -> str:
@@ -57,13 +85,13 @@ def plot_summary(
 
     mgplot chooses the colours and line styles for the u* lines, except
     that its gold is swapped for `_DARK_FOR_GOLD`. The
-    unemployment rate is drawn thin and black behind them, because every line
+    unemployment rate is drawn thin behind them, because every line
     is answering how far u* may depart from it.
     """
     data = _from(frame, start)
     colours = [_DARK_FOR_GOLD if c == "gold" else c for c in get_color_list(len(data.columns))]
     ax = mg.line_plot(
-        data,
+        quarter_end_month(data),
         color=colours,
         width=2.0,
         annotate=True,
@@ -71,9 +99,9 @@ def plot_summary(
         fontsize="x-small",
     )
     mg.line_plot(
-        _from(unemployment, start),
+        _monthly_from(unemployment, start),
         ax=ax,
-        color="black",
+        color=_UNEMPLOYMENT_COLOUR,
         width=1.0,
         zorder=1,
         annotate=True,
@@ -84,11 +112,12 @@ def plot_summary(
         ax,
         title=f"Australian u*: two models, {len(data.columns)} specifications",
         ylabel="Per cent",
-        axvspan=_UNIDENTIFIED,
+        axvspan=_monthly_window(data.index.min().asfreq("M", how="start")),
+        axvline=model_data_end(data.dropna(how="all").index.max()),
         legend={"loc": "best", "fontsize": "x-small"},
         lheader="All fitted to the same data: agreement is not independence",
         rfooter=_RFOOTER,
-        lfooter="Australia. Posterior medians. ",
+        lfooter=f"Australia. Posterior medians. Data to {data.dropna(how='all').index.max()}. ",
         show=False,
     )
 
@@ -125,7 +154,7 @@ def plot_spread(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
         rheader=f"Widest {width.max():.2f}pp in {width.idxmax()}; "
                 f"latest {width.iloc[-1]:.2f}pp",
         rfooter=_RFOOTER,
-        lfooter="Australia. The mean describes where they sit, not an estimate. ",
+        lfooter=f"Australia. The mean describes where they sit, not an estimate. Data to {usable.index.max()}. ",
         show=False,
     )
 
@@ -138,10 +167,11 @@ def plot_combined(
 ) -> None:
     """Plot the combined estimate's median and bands, against the unemployment rate."""
     data = _from(combined, start)
-    ax = mg.fill_between_plot(data[list(BAND_90)], color="darkblue", alpha=0.12, label=_band_label(BAND_90))
-    mg.fill_between_plot(data[list(BAND_50)], ax=ax, color="darkblue", alpha=0.25, label=_band_label(BAND_50))
+    monthly = quarter_end_month(data)
+    ax = mg.fill_between_plot(monthly[list(BAND_90)], color="darkblue", alpha=0.12, label=_band_label(BAND_90))
+    mg.fill_between_plot(monthly[list(BAND_50)], ax=ax, color="darkblue", alpha=0.25, label=_band_label(BAND_50))
     mg.line_plot(
-        data[COMBINED_MEDIAN].rename("Combined median"),
+        monthly[COMBINED_MEDIAN].rename("Combined median"),
         ax=ax,
         color=["darkblue"],
         width=2.0,
@@ -150,9 +180,9 @@ def plot_combined(
         fontsize="x-small",
     )
     mg.line_plot(
-        _from(unemployment, start),
+        _monthly_from(unemployment, start),
         ax=ax,
-        color="black",
+        color=_UNEMPLOYMENT_COLOUR,
         width=1.0,
         zorder=1,
         annotate=True,
@@ -163,11 +193,13 @@ def plot_combined(
         ax,
         title=f"Australian u*: combined estimate of {specifications} specifications",
         ylabel="Per cent",
-        axvspan=_UNIDENTIFIED,
+        axvspan=_monthly_window(data.index.min().asfreq("M", how="start")),
+        axvline=model_data_end(data[COMBINED_MEDIAN].dropna().index.max()),
         legend={"loc": "best", "fontsize": "x-small"},
         lheader="Bands hold within-model uncertainty and between-model disagreement",
         rfooter=_RFOOTER,
-        lfooter="Australia. Posterior draws pooled, equal weights. ",
+        lfooter=f"Australia. Posterior draws pooled, equal weights. "
+                f"Data to {data[COMBINED_MEDIAN].dropna().index.max()}. ",
         show=False,
     )
 

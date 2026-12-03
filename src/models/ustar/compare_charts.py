@@ -32,7 +32,7 @@ _UNIDENTIFIED = {
     "zorder": 0,
     "label": f"u* not well identified, {UNIDENTIFIED_WINDOW[0]}-{UNIDENTIFIED_WINDOW[1]}",
 }
-_RFOOTER = "Built using: ABS 1364.0.15.003, 5206.0, 6401.0, 6457.0; NY Fed"
+_RFOOTER = "Built using: ABS 5206.0, 6202.0, 6401.0, 6457.0; NY Fed"
 
 
 def _annualised_trimmed(index: pd.PeriodIndex) -> pd.Series:

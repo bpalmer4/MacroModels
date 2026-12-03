@@ -79,10 +79,9 @@ def _quarterly(series: pd.Series) -> pd.Series:
     return series
 
 
-def growth_gap(nominal: pd.Series, gstar: pd.Series, periods: int) -> pd.Series:
-    """Return nominal growth over `periods` quarters, annualised, less g* + PI_TARGET, in pp."""
-    growth = ((nominal / nominal.shift(periods)) ** (QUARTERS_PER_YEAR / periods) - 1) * PERCENT
-    return (growth - (gstar + PI_TARGET)).dropna()
+def nominal_growth(nominal: pd.Series, periods: int) -> pd.Series:
+    """Return nominal growth over `periods` quarters, annualised, in per cent."""
+    return ((nominal / nominal.shift(periods)) ** (QUARTERS_PER_YEAR / periods) - 1) * PERCENT
 
 
 def _shades(gap: float) -> int:
@@ -159,6 +158,33 @@ def _chart(cash: pd.Series, gap: pd.Series, periods: int, *, title: str, lheader
     )
 
 
+def _growth_chart(growth: pd.Series, target: pd.Series, periods: int, *, name: str, models: str) -> None:
+    """Draw nominal growth against its target, g* + PI_TARGET, from TARGET_START.
+
+    Drawn at full scale, so on the quarterly annualised horizon the COVID
+    quarters set the axis.
+    """
+    data = pd.concat([growth, target], axis=1).dropna()
+    data = data[data.index >= TARGET_START]
+    mg.line_plot_finalise(
+        data,
+        title=f"{name.capitalize()} growth against target",
+        ylabel="Per cent",
+        color=["darkblue", "darkorange"],
+        style=["-", "--"],
+        width=[1.5, 2.0],
+        annotate=True,
+        rounding=1,
+        y0=True,
+        lheader=f"Target: g* + {PI_TARGET:g}%, g* the {models}",
+        lfooter=f"Australia. Current prices, seasonally adjusted. Data to {data.index.max()}. ",
+        rfooter=RFOOTER,
+        legend={"loc": "best", "fontsize": "x-small"},
+        tag=HORIZONS[periods][1],
+        show=False,
+    )
+
+
 def plot_ngdp_targeting(gstar: pd.DataFrame) -> None:
     """Draw the cash rate over the nominal growth gap: nominal GDP and DFD, on each of HORIZONS.
 
@@ -183,10 +209,14 @@ def plot_ngdp_targeting(gstar: pd.DataFrame) -> None:
         raise TypeError("the monthly cash rate should carry a PeriodIndex")
 
     models = f"mean of {len(labels)} sources"
+    target = (gstar_mean + PI_TARGET).rename(f"Target: g* + {PI_TARGET:g}%")
     print(f"\nNominal growth against target (g*: {models}):")
     for name, series in nominal.items():
         for periods, (horizon, _) in HORIZONS.items():
-            gap = growth_gap(series, gstar_mean, periods)
+            growth = nominal_growth(series, periods)
+            gap = (growth - target).dropna()
+            _growth_chart(growth.rename(f"{name.capitalize()} growth, {horizon}"), target, periods, name=name,
+                          models=models)
             _chart(
                 cash, gap, periods,
                 title=f"Cash rate and {name} growth against target",

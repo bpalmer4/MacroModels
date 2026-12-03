@@ -9,7 +9,7 @@ Bridge equation model for nowcasting the next unpublished quarterly GDP growth (
 | Monthly indicators | SARIMA-completed partial quarters | Auto-fit from small candidate set by AIC |
 | Quarterly indicators | Available or excluded | Switch on as published |
 | Bridge equations | OLS with 1 lag + COVID dummy | One per indicator group |
-| Production function | Cobb-Douglas with unfloored MFP trend | Independent inputs from Modellers Database + wage data |
+| Production function | Cobb-Douglas with unfloored MFP trend | Independent inputs from National Accounts capital stock, Labour Force Survey + wage data |
 | Labour adjustment | HMA(13) labour productivity trend | Corrects for productivity drag on labour bridges |
 | Combination | Inverse out-of-sample MSE weights | Expanding-window evaluation |
 | Uncertainty | Normal, σ = RMSE of the combined nowcast's forecast record since 2015 | 70% and 90% prediction intervals |
@@ -130,8 +130,8 @@ potential_growth = α × dK + (1-α) × dL + dMFP
 | Input | Source | Independence from monthly bridges |
 |-------|--------|----------------------------------|
 | α (capital share) | GOS/(GOS+COE) from 5206.0 income table | Yes: factor income shares |
-| dK (capital growth) | Net capital stock from 1364.0 (Modellers Database) | Yes: different from building approvals |
-| dL (labour force growth) | Total labour force from 1364.0 (Modellers Database) | Yes: labour force vs employment/hours |
+| dK (capital growth) | Corporations' net capital stock: 5204.0 end-June, carried between Junes by 5206.0 corporate investment | Yes: different from building approvals |
+| dL (labour force growth) | Total labour force from 6202.0 (Labour Force Survey, quarterly mean) | Yes: labour force vs employment/hours |
 | dMFP (MFP trend) | Solow residual from wage data, HMA(51) smoothed | Yes: derived from ULC and hourly COE |
 
 **Critical: MFP is not floored at zero.** Unlike the NAIRU model (where negative MFP represents cyclical underutilisation, not technological regress), the nowcast model needs to capture actual negative productivity trends to avoid systematic overestimation during productivity downturns.
@@ -334,7 +334,7 @@ The backtest reports RMSE, MAE, bias, direction accuracy, and 90% CI coverage at
 
 - **Unfloored MFP in production bridge**: Negative MFP is informative for nowcasting actual GDP, unlike potential output estimation where it represents underutilisation.
 - **Labour productivity adjustment**: HMA(13) trend from wage data added to labour bridge equations to correct for productivity drag. Eliminates the persistent positive bias that the labour bridges otherwise carry during productivity downturns.
-- **Independent production bridge inputs**: Uses capital stock and labour force from Modellers Database (1364.0) and MFP from wage data, not the same employment/hours/approvals used by monthly bridges. Earlier version double-counted these inputs.
+- **Independent production bridge inputs**: Uses capital stock from the National Accounts (5204.0 and 5206.0), labour force from the Labour Force Survey (6202.0) and MFP from wage data, not the same employment/hours/approvals used by monthly bridges. Earlier version double-counted these inputs.
 - **Monthly CPI bridge instead of deflation**: Retail turnover and company profits are nominal (current prices) while GDP is real (chain volume). Rather than deflating these indicators, a monthly CPI bridge is included as a separate bridge equation. Backtesting showed the CPI bridge outperforms deflation: the OLS coefficients on the CPI bridge capture price acceleration as a coincident demand signal (positive net coefficient = rising inflation → stronger demand → higher GDP), which is more informative than the rigid mechanical deflation. The monthly CPI index is spliced from the discontinued Monthly CPI Indicator (6484.0, Sep 2017 onwards) and the current 6401.0 table 640106 (Apr 2024 onwards), with quarterly Appendix 1a interpolated to monthly for pre-2017 bridge estimation history. SARIMA completion uses only the genuine monthly observations.
 - **Business indicators included despite late publication**: 5676.0 arrives 1-2 days before GDP, but still adds genuine information at T-0.
 - **BoP goods & services balance (5302.0): excluded**: A quarterly bridge using the change in the SA goods & services balance (table 530204) was tested but excluded after leave-one-out analysis showed it degraded T-0 RMSE. Despite covering services trade (unlike the monthly 5368.0 goods balance), the BoP change series is noisy, arrives only ~1 day before GDP, and adds little over the monthly goods balance bridge which has longer estimation history and SARIMA-refined estimates by T-0. The data loader (`src/data/balance_of_payments.py`) is retained for other uses.

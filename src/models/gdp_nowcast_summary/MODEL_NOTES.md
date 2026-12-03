@@ -30,6 +30,21 @@ the model's own headline.
 **Medians and P(<0)** come from the mixture CDF, Σ wᵢ Φ((x − mᵢ)/sᵢ): P(<0) is its value at
 zero, the median its root at one half.
 
+## The pooled curve
+
+A second set of charts (Q/Q, Q/Q per capita, annual) pools every charted model into one
+density with equal weight: f(x) = (1/N) Σ f_model(x), each model's own component weights
+scaled by 1/N. This is a linear pool, not an average of the means: where the models
+disagree, the pooled density is wider than any one of them and can have more than one
+peak, so the spread includes the disagreement between models as well as each model's own
+uncertainty.
+
+Its median and the ends of its middle 50% and 90% (the 5th, 25th, 75th and 95th
+percentiles) come from the pooled CDF by root-finding, as for each model's median, and are
+labelled on the charts. Per capita and annual are monotonic maps of Q/Q growth, so the same
+quantiles carry across. The header names the models in the pool: Components joins only
+once it is complete (below), so the pool can change from three models to four between runs.
+
 ## Per capita
 
 Per capita growth subtracts population growth from each nowcast, so every curve shifts left

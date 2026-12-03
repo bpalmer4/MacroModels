@@ -619,7 +619,7 @@ def plot_raw_data(result: DecompositionResult, show: bool = True) -> None:
         title="Hours Actually Worked",
         ylabel="Millions of Hours",
         figsize=(9.0, 9.0),
-        rfooter="ABS 5206, 1364, 6202",
+        rfooter="ABS 5204, 5206, 6202",
         lfooter="Australia. ",
         show=show,
     )
@@ -678,7 +678,7 @@ def plot_mfp_trend(result: DecompositionResult, show: bool = True) -> None:
         legend={"loc": "best", "fontsize": "x-small"},
         figsize=(9.0, 9.0),
         lfooter="Australia. MFP (Solow residual) = GDP growth − α×Capital growth − (1−α)×Hours growth",
-        rfooter="ABS 5206, 1364, 6202",
+        rfooter="ABS 5204, 5206, 6202",
         show=show,
     )
 
@@ -783,7 +783,7 @@ def plot_potential_gdp(result: DecompositionResult, show: bool = True) -> None:
         ylabel="Gap (%)",
         legend={"loc": "best", "fontsize": "x-small"},
         figsize=(9.0, 9.0),
-        rfooter="ABS 5206, 1364, 6202",
+        rfooter="ABS 5204, 5206, 6202",
         lfooter="Australia. Note: Output gap is a mechanical estimate, not informed by inflation dynamics.",
         show=show,
     )
@@ -808,7 +808,7 @@ def plot_growth_decomposition(result: DecompositionResult, show: bool = True) ->
     annual_sum = annual_sum.loc[annual_sum.index <= annual_sum.index[-1] - 1]  # Drop incomplete
 
     # Convert to annual PeriodIndex for mgplot
-    annual_sum.index = pd.PeriodIndex([pd.Period(y, freq="Y") for y in annual_sum.index])
+    annual_sum.index = pd.PeriodIndex([pd.Period(str(y), freq="Y") for y in annual_sum.index])
 
     # Get actual GDP growth for line
     gdp_annual = result.growth["g_GDP"].groupby(quarters.year).sum()
@@ -833,7 +833,7 @@ def plot_growth_decomposition(result: DecompositionResult, show: bool = True) ->
         legend={"loc": "best", "fontsize": "x-small"},
         lfooter="Australia. Stacked bars use HP-filtered trend MFP. Bars may not sum exactly to actual GDP (dots) "
                 "because the HP filter smooths cyclical MFP fluctuations.",
-        rheader="ABS 5206, 1364, 6202",
+        rheader="ABS 5204, 5206, 6202",
         y0=True,
         show=show,
     )
@@ -863,7 +863,7 @@ def plot_sensitivity(result: DecompositionResult, show: bool = True) -> None:
         ylabel="Annual MFP Growth (%)",
         y0=True,
         width=2,
-        rfooter="ABS 5206, 1364, 6202",
+        rfooter="ABS 5204, 5206, 6202",
         lfooter="Australia.",
         show=show,
     )
@@ -967,7 +967,7 @@ def plot_phillips_crosscheck(result: DecompositionResult, show: bool = True) -> 
         title="Rolling 5-Year Correlation:\nOutput Gap vs Inflation Deviation",
         ylabel="Correlation",
         figsize=(9.0, 9.0),
-        rfooter="ABS 5206, 1364, 6401",
+        rfooter="ABS 5204, 5206, 6401",
         lfooter="Australia. ",
         show=show,
     )
@@ -997,7 +997,7 @@ def plot_capital_growth(result: DecompositionResult, show: bool = True) -> None:
         color=["gray", "blue"],
         legend={"loc": "best", "fontsize": "small"},
         lfooter="Australia. Net capital stock (chain volume measures). NAIRU model uses raw growth.",
-        rfooter="ABS 1364",
+        rfooter="ABS 5204, 5206",
         show=show,
     )
 
@@ -1068,7 +1068,7 @@ def plot_labour_force_growth(show: bool = True) -> None:
         color=["gray", "blue", "red"],
         legend={"loc": "best", "fontsize": "small"},
         lfooter="Australia. Total labour force (employed + unemployed).",
-        rfooter="ABS 1364",
+        rfooter="ABS 6202",
         annotate=True,
         show=show,
     )
@@ -1102,7 +1102,7 @@ def plot_labour_force_growth_quarterly(show: bool = True) -> None:
         color=["gray", "red", "blue"],
         legend={"loc": "best", "fontsize": "small"},
         lfooter="Australia. Quarterly log difference. NAIRU model uses HMA(13). Outliers excluded.",
-        rfooter="ABS 1364",
+        rfooter="ABS 6202",
         annotate=True,
         show=show,
     )
@@ -1169,7 +1169,7 @@ def plot_labour_productivity_decomposition(result: DecompositionResult, show: bo
         color=["purple", "green", "blue"],
         legend={"loc": "best", "fontsize": "small"},
         lfooter="Australia. LP = Capital deepening + MFP = α×(g_K − g_L) + g_MFP. HP-filtered trends.",
-        rfooter="ABS 5206, 6202, 1364",
+        rfooter="ABS 5204, 5206, 6202",
         show=show,
     )
 
@@ -1222,7 +1222,7 @@ def plot_hours_vs_labour_force(result: DecompositionResult, show: bool = True) -
         ylabel="Annual Growth (% p.a.)",
         legend={"loc": "best", "fontsize": "x-small"},
         lfooter="Australia. HP-filtered trends. Potential = Labour Force × Avg Hours (if full employment).",
-        rfooter="ABS 5206, 6202, 1364",
+        rfooter="ABS 5204, 5206, 6202",
         show=show,
     )
 
@@ -1264,7 +1264,7 @@ def plot_mfp_lambda_comparison(result: DecompositionResult, show: bool = True) -
         legend={"loc": "best", "fontsize": "small"},
         lheader="Smaller λ = more responsive, larger λ = smoother",
         lfooter="Australia. Vertical lines: GFC (2008Q4), COVID (2021Q1).",
-        rfooter="ABS 5206, 1364, 6202",
+        rfooter="ABS 5204, 5206, 6202",
         show=show,
     )
 

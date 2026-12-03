@@ -43,9 +43,8 @@ SPEC_CHART_DIRS = {"production": DEFAULT_CHART_BASE / "YStar-production"}
 # that model's sources rather than this one's.
 _RFOOTER = "Built using: ABS 5206.0, 6202.0, 6401.0"
 _RFOOTER_CORE = "Built using: ABS 5206.0, 6401.0"
-# The production spec adds the capital stock and the capital share. The stock
-# comes from the Modellers' Database, not 5204.0, which this constant used to
-# claim: see `src/data/capital.py`.
+# The production spec adds the capital stock and the capital share. In runs old
+# enough to need this fallback, the stock came from the Modellers' Database.
 _RFOOTER_PRODUCTION = "Built using: ABS 1364.0.15.003, 5206.0, 6202.0, 6401.0"
 
 # Shown on the inflation-defined gap chart. Not "a positive output gap is

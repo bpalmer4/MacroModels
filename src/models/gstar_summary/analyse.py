@@ -46,7 +46,7 @@ def plot_summary(
         legend={"loc": "best", "fontsize": "x-small"},
         lheader="All share a slowly drifting potential: agreement is not independence",
         rfooter="Built using: ABS",
-        lfooter="Australia. ",
+        lfooter=f"Australia. Data to {data.dropna(how='all').index.max()}. ",
         show=False,
     )
     print("\nWhat each line is built from:")
@@ -120,7 +120,7 @@ def plot_against_gdp(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
         legend={"loc": "best", "fontsize": "x-small"},
         lheader=f"Potential: mean across {len(usable.columns)} sources",
         rfooter="Built using: ABS 5206.0",
-        lfooter="Australia. Real GDP, chain volume, seasonally adjusted. ",
+        lfooter=f"Australia. Real GDP, chain volume, seasonally adjusted. Data to {usable.index.max()}. ",
         show=False,
     )
 
@@ -151,7 +151,7 @@ def plot_spread(frame: pd.DataFrame, start: str | None = "1993Q1") -> None:
         rheader=f"Widest {width.max():.2f}pp in {width.idxmax()}; "
                 f"latest {width.iloc[-1]:.2f}pp",
         rfooter="Built using: ABS",
-        lfooter="Australia. The mean describes where the models sit, not an estimate. ",
+        lfooter=f"Australia. The mean describes where the models sit, not an estimate. Data to {usable.index.max()}. ",
         show=False,
     )
 

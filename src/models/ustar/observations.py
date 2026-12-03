@@ -2,7 +2,7 @@
 
 Four series on one aligned quarterly sample:
 
-- unemployment rate, %                 (ABS 1364.0.15.003 via `labour_force`)
+- unemployment rate, %                 (ABS 6202.0 via `labour_force`)
 - output gap and its posterior sd      (a completed `ystar` run)
 - trimmed mean inflation, annual %     (ABS 6401.0)
 - inflation expectations, %            (the `expectations` model's saved output)

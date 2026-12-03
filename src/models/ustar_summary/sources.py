@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from src.data.labour_force import get_unemployment_rate_monthly
 from src.models.common.pooling import combine
 from src.models.ustar import compare as ustar_compare
 from src.models.ustar.config import COVID_BREAK, ModelConfig
@@ -117,14 +118,16 @@ _WALK = "Tapered walk"
 _SPLINE_1 = "Spline 1 knot"
 _SLACK_SPLIT = "Slack split"
 
-# `ustar`'s default run, which is also where the unemployment rate is read.
+# `ustar`'s default run.
 _USTAR_DEFAULT = _find(ustar_compare.SPECIFICATIONS, "ustar")
 
 
 def load_unemployment() -> pd.Series:
-    """Return the unemployment rate every line is fitted to, from the default `ustar` run."""
-    results = load_ustar_results(prefix=_USTAR_DEFAULT.prefix)
-    return pd.Series(results.obs["u"], index=results.obs_index, name="Unemployment rate")
+    """Return the monthly unemployment rate, from the LFS counts every line's quarterly rate averages.
+
+    Monthly so the prints past the last model quarter are on the chart.
+    """
+    return get_unemployment_rate_monthly().data.astype(float).rename("Unemployment rate")
 
 
 SOURCES: tuple[UstarSource, ...] = (

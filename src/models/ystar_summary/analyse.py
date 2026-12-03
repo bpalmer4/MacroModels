@@ -6,6 +6,7 @@ from typing import Any
 import mgplot as mg
 import pandas as pd
 
+from src.data.gdp import get_log_gdp
 from src.models.common.charts import excluded_span_style
 from src.models.common.pooling import BAND_50, BAND_90, COMBINED_MEDIAN
 from src.models.ystar_summary.sources import Window
@@ -15,6 +16,10 @@ CHART_DIR = CHARTS / "ystar-summary"
 
 # A range needs at least two models on the same quarters.
 MIN_MODELS_FOR_RANGE = 2
+
+# Over the full sample a gap of a per cent or two is invisible against thirty
+# years of growth, so GDP against y* is drawn again from here.
+RECENT_START = "2019Q1"
 
 
 def _shared_window(windows: dict[str, Window]) -> Window:
@@ -67,7 +72,7 @@ def plot_summary(
         "legend": {"loc": "best", "fontsize": "x-small"},
         "lheader": "Each model's own definition of the gap: they are not the same object",
         "rfooter": "Built using: ABS",
-        "lfooter": "Australia. Posterior medians. ",
+        "lfooter": f"Australia. Posterior medians. Data to {data.dropna(how='all').index.max()}. ",
         "show": False,
     }
     span = _span(_shared_window(windows))
@@ -110,7 +115,8 @@ def plot_spread(
         "lheader": "Each model's own definition: much of the range is definitional",
         "rheader": f"Widest {width.max():.2f}pp in {width.idxmax()}; latest {width.iloc[-1]:.2f}pp",
         "rfooter": "Built using: ABS",
-        "lfooter": f"Australia. Posterior medians, {len(usable.columns)} models on their common quarters. ",
+        "lfooter": f"Australia. Posterior medians, {len(usable.columns)} models on their common quarters. "
+                   f"Data to {usable.index.max()}. ",
         "show": False,
     }
     span = _span(_shared_window(windows))
@@ -148,7 +154,8 @@ def plot_combined(
         "legend": {"loc": "best", "fontsize": "x-small"},
         "lheader": "Pools three different definitions of the gap, not one",
         "rfooter": "Built using: ABS",
-        "lfooter": "Australia. Posterior draws pooled, equal weights. ",
+        "lfooter": f"Australia. Posterior draws pooled, equal weights. "
+                   f"Data to {data[COMBINED_MEDIAN].dropna().index.max()}. ",
         "show": False,
     }
     span = _span(_shared_window(windows))
@@ -157,8 +164,47 @@ def plot_combined(
     mg.finalise_plot(ax, **finalise)
 
 
+def plot_against_gdp(
+    potential: pd.DataFrame,
+    windows: dict[str, Window],
+    start: str | None = "1993Q1",
+    tag: str = "",
+) -> None:
+    """Plot actual GDP against every model's potential output, y*, in levels.
+
+    Log real GDP x 100, the units every model fits. Only `rstar_qpm`'s gap is
+    the vertical distance between its line and GDP: the others fit GDP around
+    y* with a residual, so the distance here is not their reported gap.
+    """
+    gdp = get_log_gdp().data.astype(float).rename("Actual GDP")
+    if isinstance(gdp.index, pd.DatetimeIndex):
+        gdp.index = gdp.index.to_period("Q")
+    first = pd.Period(start, freq="Q") if start else potential.index.min()
+    data = potential.loc[potential.index >= first]
+    ax = mg.line_plot(data, width=2.0, annotate=True, rounding=1)
+    mg.line_plot(
+        gdp.loc[gdp.index >= first], ax=ax, color="black", width=1.5, zorder=1, annotate=True, rounding=1,
+    )
+    finalise: dict[str, Any] = {
+        "title": "GDP and potential output: every live model that estimates y*",
+        "ylabel": "Log level x 100",
+        "legend": {"loc": "best", "fontsize": "x-small"},
+        "lheader": "Gap is the distance to GDP for the semi-structural model only",
+        "rfooter": "Built using: ABS 5206.0",
+        "lfooter": f"Australia. Real GDP, chain volume, seasonally adjusted. Posterior medians. "
+                   f"Data to {data.dropna(how='all').index.max()}. ",
+        "tag": tag,
+        "show": False,
+    }
+    span = _span(_shared_window(windows))
+    if span is not None and span["xmax"] >= first:
+        finalise["axvspan"] = span
+    mg.finalise_plot(ax, **finalise)
+
+
 def run_analyse(
     frame: pd.DataFrame,
+    potential: pd.DataFrame,
     combined: pd.DataFrame,
     notes: dict[str, str],
     windows: dict[str, Window],
@@ -166,7 +212,7 @@ def run_analyse(
     start: str | None = "1993Q1",
     chart_dir: Path | str | None = None,
 ) -> None:
-    """Write the three charts and print what each line is and its latest reading."""
+    """Write the charts and print what each line is and its latest reading."""
     directory = Path(chart_dir) if chart_dir else CHART_DIR
     directory.mkdir(parents=True, exist_ok=True)
     mg.set_chart_dir(str(directory))
@@ -175,6 +221,8 @@ def run_analyse(
     plot_summary(frame, windows, start=start)
     plot_spread(frame, windows, start=start)
     plot_combined(combined, len(frame.columns), windows, start=start)
+    plot_against_gdp(potential, windows, start=start)
+    plot_against_gdp(potential, windows, start=RECENT_START, tag="recent")
 
     print("\nWhat each line is:")
     for label, note in notes.items():

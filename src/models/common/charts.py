@@ -7,6 +7,8 @@ with that model even when another has a function of the same name.
 
 from typing import Any
 
+import pandas as pd
+
 # The pandemic window that several models exclude from their likelihoods.
 #
 # Deliberately plain: the shading marks quarters that carry no likelihood, so
@@ -73,3 +75,34 @@ def excluded_span_style() -> dict[str, Any]:
     label to it.
     """
     return dict(_EXCLUDED_SPAN)
+
+
+def quarter_end_month[T: (pd.DataFrame, pd.Series)](data: T) -> T:
+    """Put quarterly values at their quarter's last month, for a monthly chart.
+
+    Nothing is invented inside the quarter: each quarterly value is one point,
+    and the chart joins the points. The last month so a model line ends where
+    its data ends, on the `model_data_end` line.
+    """
+    index = data.index
+    if not isinstance(index, pd.PeriodIndex):
+        index = pd.PeriodIndex(index, freq="Q")
+    out = data.copy()
+    out.index = index.asfreq("M", how="E")
+    return out
+
+
+def model_data_end(quarter: pd.Period) -> dict[str, Any]:
+    """Return axvline kwargs marking the end of quarterly model data on a monthly chart.
+
+    On the quarter's last month, where `quarter_end_month` puts its value, so
+    model lines end on it and monthly prints to its right are ones the models
+    have not seen.
+    """
+    return {
+        "x": quarter.asfreq("M", how="end"),
+        "color": "grey",
+        "linestyle": ":",
+        "linewidth": 1.5,
+        "label": f"Model data end ({quarter})",
+    }

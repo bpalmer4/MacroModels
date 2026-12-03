@@ -48,9 +48,13 @@ _WINDOW_LEN = 2
 
 @dataclass(frozen=True)
 class GapReading:
-    """One run's output gap draws (quarters x draws) and the window its GDP observation dropped."""
+    """One run's output gap and potential output draws (quarters x draws), and its excluded window.
+
+    `potential` is y*, log real GDP x 100, the same units in every model.
+    """
 
     draws: pd.DataFrame
+    potential: pd.DataFrame
     window: Window
 
 
@@ -101,6 +105,7 @@ def _load_ystar(prefix: str) -> GapReading:
     results = load_ystar_results(prefix=prefix)
     return GapReading(
         draws=results.output_gap_posterior(),
+        potential=results.potential_posterior(),
         window=_as_window(results.constants.get("exclude_window")),
     )
 
@@ -110,6 +115,7 @@ def _load_joint(prefix: str) -> GapReading:
     results = load_joint_results(prefix=prefix)
     return GapReading(
         draws=results.output_gap_posterior(),
+        potential=results.potential_posterior(),
         window=results.excluded_window,
     )
 
@@ -119,6 +125,7 @@ def _load_qpm(prefix: str) -> GapReading:
     _, _, constants, states = load_qpm_results(prefix=prefix)
     return GapReading(
         draws=states["paths"]["ygap"],
+        potential=states["paths"]["ystar"],
         window=_as_window((constants.get("exclude_start"), constants.get("exclude_end"))),
     )
 
@@ -166,8 +173,8 @@ def gather(
     *,
     allow_refresh: bool = True,
     verbose: bool = True,
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str], dict[str, Window]]:
-    """Return every model's output gap on a shared quarterly index, and their pooled draws.
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, str], dict[str, Window]]:
+    """Return every model's output gap and y* on a shared quarterly index, and the pooled gap draws.
 
     Args:
         allow_refresh: re-run any model whose saved trace is not from today,
@@ -175,8 +182,9 @@ def gather(
         verbose: print what was current, what was refreshed and what was read
 
     Returns:
-        (frame, combined, notes, windows). `frame` holds each source's
-        posterior median, one column per source; `combined` is the quantiles of
+        (frame, potential, combined, notes, windows). `frame` holds each
+        source's posterior median gap, one column per source; `potential`
+        each source's posterior median y*, log real GDP x 100; `combined` is the quantiles of
         every source's draws pooled with equal weight per source; `notes` maps
         each label to what its gap is; `windows` maps each label to the
         quarters its run dropped from the GDP observation.
@@ -193,11 +201,11 @@ def gather(
             if not source.is_current():
                 refresh(source)
 
-    draws, notes, windows = _load_all(verbose=verbose)
+    draws, potential, notes, windows = _load_all(verbose=verbose)
     if not draws:
         raise RuntimeError("no output gaps could be loaded")
     medians = pd.DataFrame({label: frame.median(axis=1) for label, frame in draws.items()}).sort_index()
-    return medians, combine(draws), notes, windows
+    return medians, pd.DataFrame(potential).sort_index(), combine(draws), notes, windows
 
 
 def _as_quarterly(frame: pd.DataFrame) -> pd.DataFrame:
@@ -210,9 +218,12 @@ def _as_quarterly(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.astype(float)
 
 
-def _load_all(*, verbose: bool) -> tuple[dict[str, pd.DataFrame], dict[str, str], dict[str, Window]]:
-    """Load each source's draws. One that cannot be read is named and skipped."""
+def _load_all(
+    *, verbose: bool,
+) -> tuple[dict[str, pd.DataFrame], dict[str, pd.Series], dict[str, str], dict[str, Window]]:
+    """Load each source's gap draws and median y*. One that cannot be read is named and skipped."""
     columns: dict[str, pd.DataFrame] = {}
+    potential: dict[str, pd.Series] = {}
     notes: dict[str, str] = {}
     windows: dict[str, Window] = {}
     if verbose:
@@ -224,8 +235,9 @@ def _load_all(*, verbose: bool) -> tuple[dict[str, pd.DataFrame], dict[str, str]
             print(f"  SKIPPED {source.label}: {type(exc).__name__}: {exc}")
             continue
         columns[source.label] = _as_quarterly(reading.draws)
+        potential[source.label] = _as_quarterly(reading.potential).median(axis=1)
         notes[source.label] = source.note
         windows[source.label] = reading.window
         if verbose:
             print(f"  {source.label:<32} {source.prefix}")
-    return columns, notes, windows
+    return columns, potential, notes, windows

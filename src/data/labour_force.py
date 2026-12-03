@@ -1,9 +1,8 @@
 """Labour force data loading.
 
 Provides unemployment rate, labour force, and hours worked from ABS data.
-Uses Modellers Database (1364.0.15.003) for total population coverage
-including defence/non-civilian employment. Underemployment and underutilisation
-come from the Labour Force Survey (6202.0), which is civilian only. Job
+Persons measures come from the monthly Labour Force Survey (6202.0, civilian
+only), averaged over the quarters whose three months are all published. Job
 vacancies come from 6354.0.
 """
 
@@ -13,7 +12,7 @@ import numpy as np
 import pandas as pd
 import readabs as ra
 
-from src.data.abs_loader import get_abs_data, load_series
+from src.data.abs_loader import load_series
 from src.data.dataseries import DataSeries
 from src.data.series_specs import (
     CIVILIAN_POP_15,
@@ -28,53 +27,89 @@ from src.data.series_specs import (
 
 
 def get_labour_force_qrtly() -> DataSeries:
-    """Get total labour force from Modellers Database (quarterly).
+    """Get total labour force, quarterly mean of the monthly LFS ('000).
 
     Returns:
         DataSeries with quarterly labour force
 
     """
-    return load_series(LABOUR_FORCE_TOTAL)
+    monthly = load_series(LABOUR_FORCE_TOTAL)
+    return DataSeries(
+        data=ra.monthly_to_qtly(monthly.data, q_ending="DEC", f="mean"),
+        source=monthly.source,
+        units=monthly.units,
+        description="Labour force (quarterly mean from monthly LFS, cat 6202.0)",
+        cat=monthly.cat,
+        table=monthly.table,
+    )
 
 
 def get_unemployed_qrtly() -> DataSeries:
-    """Get total unemployed from Modellers Database (quarterly).
+    """Get total unemployed, quarterly mean of the monthly LFS ('000).
 
     Returns:
         DataSeries with quarterly unemployed count
 
     """
-    return load_series(UNEMPLOYED_TOTAL)
+    monthly = load_series(UNEMPLOYED_TOTAL)
+    return DataSeries(
+        data=ra.monthly_to_qtly(monthly.data, q_ending="DEC", f="mean"),
+        source=monthly.source,
+        units=monthly.units,
+        description="Unemployed (quarterly mean from monthly LFS, cat 6202.0)",
+        cat=monthly.cat,
+        table=monthly.table,
+    )
 
 
 def get_unemployment_rate_qrtly() -> DataSeries:
     """Calculate unemployment rate from labour force and unemployed (quarterly).
 
-    Unemployment rate = (unemployed / labour_force) * 100
-
-    Uses Modellers Database (1364.0.15.003) which provides quarterly data
-    covering total population including defence/non-civilian employment.
+    Unemployment rate = (unemployed / labour_force) * 100, from the quarterly
+    means, so the rate is consistent with the two counts.
 
     Returns:
         DataSeries with unemployment rate (%)
 
     """
-    data = get_abs_data({
-        "LF": LABOUR_FORCE_TOTAL,
-        "Unemp": UNEMPLOYED_TOTAL,
-    })
-
-    lf = data["LF"].data
-    unemp = data["Unemp"].data
-    U = (unemp / lf) * 100
+    lf = get_labour_force_qrtly()
+    unemp = get_unemployed_qrtly()
+    U = (unemp.data / lf.data) * 100
 
     return DataSeries(
         data=U,
-        source="ABS",
+        source=lf.source,
         units="%",
-        description="Unemployment rate (quarterly, from Modellers Database)",
-        cat="1364.0.15.003",
-        table="1364015003",
+        description="Unemployment rate (quarterly, from monthly LFS, cat 6202.0)",
+        cat=lf.cat,
+        table=lf.table,
+    )
+
+
+def get_unemployment_rate_monthly() -> DataSeries:
+    """Calculate the unemployment rate from the monthly LFS counts.
+
+    Unemployment rate = (unemployed / labour_force) * 100, month by month, from
+    the same two series the quarterly rate averages. Runs to the latest
+    release, past the last complete quarter.
+
+    Returns:
+        DataSeries with monthly unemployment rate (%), on a monthly PeriodIndex
+
+    """
+    lf = load_series(LABOUR_FORCE_TOTAL)
+    unemp = load_series(UNEMPLOYED_TOTAL)
+    U = ((unemp.data / lf.data) * 100).dropna()
+    if not isinstance(U.index, pd.PeriodIndex):
+        U.index = pd.PeriodIndex(U.index, freq="M")
+
+    return DataSeries(
+        data=U,
+        source=lf.source,
+        units="%",
+        description="Unemployment rate (monthly LFS, cat 6202.0)",
+        cat=lf.cat,
+        table=lf.table,
     )
 
 
@@ -205,9 +240,6 @@ def get_civilian_population_qrtly() -> DataSeries:
     Cat 6202.0 table 62020001, published Original only — population carries no
     meaningful seasonality. Aggregated by quarterly mean (a stock).
 
-    Unlike the Modellers' Database population measures, this releases with the
-    monthly LFS rather than alongside GDP.
-
     Returns:
         DataSeries with quarterly civilian population 15+ ('000)
 
@@ -280,26 +312,24 @@ def get_participation_rate_change_qrtly() -> DataSeries:
 
 
 def get_employed_qrtly() -> DataSeries:
-    """Get total employed from Modellers Database (quarterly).
+    """Get total employed, quarterly mean of the monthly LFS ('000).
 
-    Calculated as Labour Force - Unemployed.
+    Employment is a stock, so the quarter is the average level. Available
+    ~3 weeks after quarter-end, well ahead of the National Accounts (5206.0)
+    version, which only releases alongside GDP itself.
 
     Returns:
-        DataSeries with quarterly employment count
+        DataSeries with quarterly employment (mean of 3 months, '000)
 
     """
-    lf = get_labour_force_qrtly()
-    unemp = get_unemployed_qrtly()
-
-    employed = lf.data - unemp.data
-
+    monthly = load_series(EMPLOYMENT_PERSONS)
     return DataSeries(
-        data=employed,
-        source="ABS",
-        units="000",
-        description="Total employed (quarterly, from Modellers Database)",
-        cat="1364.0.15.003",
-        table="1364015003",
+        data=ra.monthly_to_qtly(monthly.data, q_ending="DEC", f="mean"),
+        source=monthly.source,
+        units=monthly.units,
+        description="Total employed (quarterly mean from monthly LFS, cat 6202.0)",
+        cat=monthly.cat,
+        table=monthly.table,
     )
 
 
@@ -364,58 +394,6 @@ def get_hours_growth_qrtly() -> DataSeries:
         description="Hours worked growth (quarterly, log difference)",
         cat=hours_index.cat,
         table=hours_index.table,
-    )
-
-
-def get_employed_qrtly_lfs() -> DataSeries:
-    """Get total employed from monthly LFS aggregated to quarterly mean.
-
-    Uses cat 6202.0 (Labour Force Survey, monthly), aggregated by quarterly
-    mean (employment is a stock — average level over the quarter). Available
-    ~3 weeks after quarter-end, well ahead of the National Accounts (5206.0)
-    and Modellers' Database (1364.0.15.003) versions, which only release
-    alongside GDP itself.
-
-    Returns:
-        DataSeries with quarterly employment (mean of 3 months, '000)
-
-    """
-    monthly = load_series(EMPLOYMENT_PERSONS)
-    quarterly = ra.monthly_to_qtly(monthly.data, q_ending="DEC", f="mean")
-
-    return DataSeries(
-        data=quarterly,
-        source=monthly.source,
-        units=monthly.units,
-        description="Total employed (quarterly mean from monthly LFS, cat 6202.0)",
-        cat=monthly.cat,
-        table=monthly.table,
-    )
-
-
-def get_employment_growth_qrtly_lfs() -> DataSeries:
-    """Quarterly employment growth (log diff) from monthly LFS.
-
-    Drop-in replacement for `get_employment_growth_qrtly()` that sources
-    from the monthly Labour Force Survey (cat 6202.0) rather than the
-    Modellers' Database. Available ~3 weeks post quarter-end, suitable
-    for nowcast conditioning sets.
-
-    Returns:
-        DataSeries with employment growth (% per quarter)
-
-    """
-    emp = get_employed_qrtly_lfs()
-    log_emp = np.log(emp.data) * 100
-    emp_growth = log_emp.diff(1)
-
-    return DataSeries(
-        data=emp_growth,
-        source=emp.source,
-        units="% per quarter",
-        description="Employment growth (quarterly log diff, monthly LFS source)",
-        cat=emp.cat,
-        table=emp.table,
     )
 
 
@@ -553,5 +531,5 @@ def get_log_vu_ratio_qrtly() -> DataSeries:
         source="Derived",
         units="log ratio",
         description="Log of job vacancies to unemployed persons",
-        cat="Derived from ABS 6354.0 and 1364.0.15.003",
+        cat="Derived from ABS 6354.0 and 6202.0",
     )
